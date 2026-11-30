@@ -30,8 +30,9 @@ let pezzoDaNumerare = null;   // la pedina di cui si sta scegliendo il numero
 function disegnaPezzi() {
   const strato = document.getElementById("strato-pezzi");
   strato.replaceChildren();
-  // Il pallone per ultimo, così resta sopra ai giocatori
-  const ordinati = [...Stato.pezzi].sort((a, b) => (a.tipo === "pallone") - (b.tipo === "pallone"));
+  // Ordine: materiale sotto (corsie, porte, coni...), poi giocatori, pallone sopra
+  // (livelloDisegno è in materiale.js)
+  const ordinati = [...Stato.pezzi].sort((a, b) => livelloDisegno(a) - livelloDisegno(b));
   for (const pezzo of ordinati) {
     strato.appendChild(creaDisco(pezzo));
   }
@@ -47,6 +48,13 @@ function posiziona(g, pezzo) {
 function creaDisco(pezzo) {
   const g = creaSVG("g", { class: "pezzo", "data-id": pezzo.id });
   posiziona(g, pezzo);
+
+  // Materiale da allenamento (coni, porte, corsie...): vedi materiale.js
+  if (eMateriale(pezzo)) {
+    disegnaMateriale(g, pezzo);
+    attivaTrascinamento(g, pezzo);
+    return g;
+  }
 
   if (pezzo.tipo === "pallone") {
     // Cerchio invisibile più grande: rende il pallone facile da prendere col dito
@@ -66,19 +74,33 @@ function creaDisco(pezzo) {
       const c = COLORI_PEDINE[pezzo.squadra];
       creaSVG("circle", { r: RAGGIO_GIOCATORE, fill: c.riempimento, stroke: c.bordo, "stroke-width": 0.07 }, g);
     }
-    if (pezzo.numero) {
-      const testo = creaSVG("text", {
-        "text-anchor": "middle", "dominant-baseline": "central",
-        "font-size": 0.58, "font-weight": 700, fill: "#ffffff",
-        "font-family": "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-        "pointer-events": "none"
-      }, g);
-      testo.textContent = pezzo.numero;
-    }
+    if (pezzo.numero) disegnaNumero(g, pezzo);
   }
 
   attivaTrascinamento(g, pezzo);
   return g;
+}
+
+// Numero sulla pedina.
+// - Centrato "a mano" (y = 36% della dimensione del carattere): l'attributo
+//   dominant-baseline su Safari (iPad, iPhone) sposta il testo.
+// - Due cifre → carattere un po' più piccolo, così resta dentro il disco.
+// - Sui portieri (grigi) il numero è scuro, sulle pedine colorate è bianco.
+function disegnaNumero(g, pezzo) {
+  const testo = String(pezzo.numero);
+  const dimensione = testo.length > 1 ? 0.54 : 0.66;
+  const scritta = creaSVG("text", {
+    x: 0,
+    y: dimensione * 0.36,
+    "text-anchor": "middle",
+    "font-size": dimensione,
+    "font-weight": 800,
+    "letter-spacing": testo.length > 1 ? -0.03 : 0,
+    fill: pezzo.tipo === "portiere" ? "#1b2435" : "#ffffff",
+    "font-family": "-apple-system, system-ui, 'Segoe UI', Roboto, Arial, sans-serif",
+    "pointer-events": "none"
+  }, g);
+  scritta.textContent = testo;
 }
 
 // Durante il trascinamento il pezzo può uscire dal campo (per toglierlo),
@@ -119,6 +141,12 @@ function posizioneInPorta(x, y) {
   return null;
 }
 
+// true se il pezzo è fuori dal campo (lasciandolo lì si toglie).
+// Il materiale ha regole sue (es. i coni possono stare sul bordo).
+function pezzoFuori(pezzo) {
+  return eMateriale(pezzo) ? materialeFuori(pezzo) : fuoriDalCampo(pezzo.x, pezzo.y);
+}
+
 // true se il pezzo è il pallone e si trova dentro una porta.
 function palloneInPorta(pezzo) {
   return pezzo.tipo === "pallone" && posizioneInPorta(pezzo.x, pezzo.y) !== null;
@@ -135,7 +163,7 @@ function attivaTrascinamento(g, pezzo) {
     chiudiPannelli();
 
     // In modalità numeri un tocco su una pedina apre il menu rapido
-    if (modalitaNumeri && pezzo.tipo !== "pallone") {
+    if (modalitaNumeri && (pezzo.tipo === "giocatore" || pezzo.tipo === "portiere")) {
       apriMenuNumero(pezzo, g);
       return;
     }
@@ -147,30 +175,45 @@ function attivaTrascinamento(g, pezzo) {
     const [sx, sy] = Vista.aSchermo(pezzo.x, pezzo.y);
     // Posizione di partenza: se il pezzo viene lasciato fuori per sbaglio
     // con un "pointercancel" (es. notifica di sistema), torna qui.
-    presa = { id: evento.pointerId, dx: sx - punto.x, dy: sy - punto.y, x0: pezzo.x, y0: pezzo.y };
+    // px0, py0: punto toccato, per capire se è stato un tocco (senza trascinare)
+    presa = { id: evento.pointerId, dx: sx - punto.x, dy: sy - punto.y, x0: pezzo.x, y0: pezzo.y, px0: punto.x, py0: punto.y, spostato: false };
     g.classList.add("preso");
   });
 
   g.addEventListener("pointermove", evento => {
     if (!presa || evento.pointerId !== presa.id) return;
     const punto = puntoNelloSVG(evento);
+    // Spostamento di più di 15 cm = trascinamento (non più un semplice tocco)
+    if (Math.hypot(punto.x - presa.px0, punto.y - presa.py0) > 0.15) presa.spostato = true;
+    if (!presa.spostato) return;
     const [x, y] = Vista.daSchermo(punto.x + presa.dx, punto.y + presa.dy);
     [pezzo.x, pezzo.y] = limitaTrascinamento(x, y);
+    if (eMateriale(pezzo)) [pezzo.x, pezzo.y] = vincolaMateriale(pezzo, pezzo.x, pezzo.y);
     posiziona(g, pezzo);
     // Difesa a uomo / pressing attiva (vedi formazioni.js):
     //  - si muove la palla o un attaccante → i difensori lo seguono
     //  - si muove a mano un difensore → la difesa smette di seguire
-    if (Stato.difesaAttiva && pezzo.tipo !== "portiere") {
+    if (Stato.difesaAttiva && pezzo.tipo !== "portiere" && !eMateriale(pezzo)) {
       if (pezzo.tipo === "pallone" || pezzo.squadra === Stato.squadraInAttacco) aggiornaMarcature();
       else Stato.difesaAttiva = null;
     }
     // Fuori dal campo il pezzo diventa trasparente: lasciandolo lì viene tolto.
     // Eccezione: il pallone dentro la porta (è un gol, non viene tolto).
-    g.classList.toggle("fuori", fuoriDalCampo(pezzo.x, pezzo.y) && !palloneInPorta(pezzo));
+    g.classList.toggle("fuori", pezzoFuori(pezzo) && !palloneInPorta(pezzo));
   });
 
   const fine = evento => {
     if (!presa || evento.pointerId !== presa.id) return;
+    // Un tocco (senza trascinare) su porta o corsia: la gira di 90°
+    if (!presa.spostato) {
+      presa = null;
+      g.classList.remove("preso");
+      if (evento.type === "pointerup" && ruotaMateriale(pezzo)) {
+        disegnaPezzi();
+        salvaStato();
+      }
+      return;
+    }
     // Pallone lasciato in porta: resta lì, sistemato dentro la rete
     if (evento.type === "pointerup" && palloneInPorta(pezzo)) {
       [pezzo.x, pezzo.y] = posizioneInPorta(pezzo.x, pezzo.y);
@@ -181,7 +224,7 @@ function attivaTrascinamento(g, pezzo) {
       salvaStato();
       return;
     }
-    const fuori = fuoriDalCampo(pezzo.x, pezzo.y);
+    const fuori = pezzoFuori(pezzo);
     if (fuori && evento.type === "pointercancel") {
       [pezzo.x, pezzo.y] = [presa.x0, presa.y0];
       posiziona(g, pezzo);
@@ -262,16 +305,22 @@ function rimuoviPezzo(id) {
   mostraAvviso("Tolto dal campo");
 }
 
-// Aggiunge un pezzo al centro della zona visibile (senza numero).
-function aggiungiPezzo(tipo, squadra) {
+// Aggiunge un pezzo al centro della zona visibile (le pedine senza numero).
+// "variante": per il materiale (es. cono "giallo"/"rosso", porta "piccola"/"grande").
+function aggiungiPezzo(tipo, squadra, variante) {
   const { L, W } = dimensioniCampo();
   const xCentro = Stato.impostazioni.vista === "meta" ? L * 0.75 : L / 2;
   // Piccolo spostamento, così più pezzi aggiunti di fila non si sovrappongono del tutto
   const scarto = (Stato.pezzi.length % 5) * 0.5 - 1;
-  const nuovo = { id: nuovoId(), tipo, x: xCentro + scarto, y: W / 2 + scarto };
-  if (tipo !== "pallone") {
-    nuovo.squadra = squadra;
-    nuovo.numero = null;
+  let nuovo;
+  if (TIPI_MATERIALE.includes(tipo)) {
+    nuovo = nuovoMateriale(tipo, variante, xCentro + scarto, W / 2 + scarto);
+  } else {
+    nuovo = { id: nuovoId(), tipo, x: xCentro + scarto, y: W / 2 + scarto };
+    if (tipo !== "pallone") {
+      nuovo.squadra = squadra;
+      nuovo.numero = null;
+    }
   }
   Stato.pezzi.push(nuovo);
   disegnaPezzi();

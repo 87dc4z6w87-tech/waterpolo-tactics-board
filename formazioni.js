@@ -35,7 +35,8 @@ function applicaFormazione(id) {
       applicaDifesa(difesa);
       if (difesa.espulso) {
         if (Stato.pezzi.length < prima) messaggio += " · un difensore espulso";
-      } else {
+      } else if (!difesa.nascosta) {
+        // Le difese nascoste (es. "Dopo gol (chi riceve)") non si nominano
         messaggio += ` + ${difesa.nome}`;
       }
     }
@@ -54,9 +55,49 @@ function attaccantiInGioco() {
   return Stato.pezzi.filter(p => p.squadra === Stato.squadraInAttacco && p.tipo === "giocatore");
 }
 
+// Applica una formazione (e la difesa collegata, "conDifesa") SUBITO:
+// senza animazione, senza messaggi e senza salvare. Serve per la formazione
+// base (avvio, cambio campo) e per la partenza dei nuovi schemi.
+// Restituisce false se la formazione non esiste per il campo attuale.
+function applicaFormazioneSubito(id) {
+  const formazione = DATI.formazioni.find(f => f.id === id);
+  if (!formazione) return false;
+  const elenco = formazione.posizioni || formazione.posizioniPalla;
+  if (elenco && !elenco[chiaveNumeroGiocatori()]) return false;
+  if (formazione.squadra === "attacco") {
+    applicaAttacco(formazione);
+    const difesa = DATI.formazioni.find(f => f.id === formazione.conDifesa);
+    if (difesa) applicaDifesa(difesa);
+  } else {
+    applicaDifesa(formazione);
+  }
+  return true;
+}
+
 // Posizione del portiere: al centro della porta, quasi sulla linea (dati.js)
 function posizionePortiere(porta) {
   return daRelativaAMetri({ porta, d: DATI.campo.distanzaPortiere, l: 0 });
+}
+
+// Mette il portiere della squadra al centro della sua porta.
+// Se non c'è (tolto a mano, o esercizio partito dalla vasca vuota) lo crea:
+// con qualsiasi formazione in campo ci sono sempre i due portieri.
+function mettiPortiere(squadra, porta) {
+  let portiere = Stato.pezzi.find(p => p.squadra === squadra && p.tipo === "portiere");
+  if (!portiere) {
+    portiere = { id: nuovoId(), tipo: "portiere", squadra, numero: null };
+    Stato.pezzi.push(portiere);
+  }
+  Object.assign(portiere, posizionePortiere(porta));
+  // Anche il portiere dell'altra squadra: se manca va nella sua porta
+  // (quello che c'è già resta dov'è)
+  const altra = squadra === "rossa" ? "blu" : "rossa";
+  if (!Stato.pezzi.some(p => p.squadra === altra && p.tipo === "portiere")) {
+    Stato.pezzi.push({
+      id: nuovoId(), tipo: "portiere", squadra: altra, numero: null,
+      ...posizionePortiere(porta === "sx" ? "dx" : "sx")
+    });
+  }
 }
 
 // Chiave per le liste "7" / "6" di dati.js, secondo il campo scelto.
@@ -74,9 +115,8 @@ function applicaAttacco(f) {
   const giocatori = Stato.pezzi.filter(p => p.squadra === squadra && p.tipo === "giocatore");
   sistemaSuPosizioni(giocatori, destinazioni, squadra, true);
 
-  // Portiere dell'attacco nella sua porta (a sinistra)
-  const portiere = Stato.pezzi.find(p => p.squadra === squadra && p.tipo === "portiere");
-  if (portiere) Object.assign(portiere, posizionePortiere("sx"));
+  // Portiere dell'attacco nella sua porta (a sinistra); se manca viene aggiunto
+  mettiPortiere(squadra, "sx");
 
   // Pallone (se la formazione dice dove metterlo)
   if (f.pallone && f.pallone[k]) {
@@ -130,9 +170,8 @@ function applicaDifesa(f) {
     }
   }
 
-  // Portiere della difesa al centro della sua porta (a destra)
-  const portiere = Stato.pezzi.find(p => p.squadra === squadra && p.tipo === "portiere");
-  if (portiere) Object.assign(portiere, posizionePortiere("dx"));
+  // Portiere della difesa al centro della sua porta (a destra); se manca viene aggiunto
+  mettiPortiere(squadra, "dx");
 }
 
 // Chiamata mentre si trascina il pallone o un attaccante: se c'è una difesa

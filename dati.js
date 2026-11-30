@@ -30,12 +30,18 @@ const DATI = {
     // si sceglie anche quanti giocatori vanno in acqua.
     // "lineaVerde" = a quanti metri dalla porta sta la linea verde tratteggiata.
     // "superiorita" = true se su questo campo esiste l'uomo in più (pulsante +/−).
+    // "tipoCampo" (facoltativo) = tipo di campo obbligato per queste dimensioni:
+    //   "fin" = PallanuotoItalia (il campo piccoli è sempre PallanuotoItalia).
     // Per aggiungerne una basta copiare una riga e cambiare i numeri.
     "dimensioni": [
       { "id": "regolamentare", "nome": "Campo regolamentare", "lunghezza": 25, "larghezza": 20, "giocatori": 7, "lineaVerde": 6, "superiorita": true },
-      { "id": "piccoli",       "nome": "Campo piccoli",       "lunghezza": 19, "larghezza": 13, "giocatori": 6, "lineaVerde": 4, "superiorita": false }
+      { "id": "piccoli",       "nome": "Campo piccoli",       "lunghezza": 19, "larghezza": 13, "giocatori": 6, "lineaVerde": 4, "superiorita": false, "tipoCampo": "fin" }
     ],
     "dimensionePredefinita": "regolamentare",
+
+    // Formazione in cui si mettono i giocatori all'avvio e quando si cambia
+    // campo (con la sua difesa collegata): l'id di una formazione qui sotto.
+    "formazioneBase": "schierati",
 
     // Colori del bordo della vasca lungo i lati lunghi, misurati dalla linea di porta.
     // (le linee di porta restano bianche). "fino": "meta" = fino a metà campo.
@@ -65,6 +71,33 @@ const DATI = {
   },
 
   // ==========================================================================
+  // MATERIALE (menu Aggiungi → Materiale)
+  // --------------------------------------------------------------------------
+  // Misure in metri. Le porte e le corsie si girano di 90° con un tocco.
+  // I coni si possono mettere sul bordo della vasca: vicino al bordo
+  // "si agganciano" alla linea (distanza "aggancio").
+  // ==========================================================================
+  "materiale": {
+    "pallaMedica": { "raggio": 0.45, "colore": "#8a5a32", "bordo": "#4a2e17", "cuciture": "#3d2512" },
+    "cono": {
+      "lato": 0.95,
+      "aggancio": 0.5,
+      "colori": { "giallo": "#f5c542", "rosso": "#e5484d" }
+    },
+    "porte": {
+      "piccola": { "larghezza": 1.2, "profondita": 0.6 },
+      "grande":  { "larghezza": 3,   "profondita": 1 }
+    },
+    "corsia": {
+      "galleggiante": 0.14,
+      "diametro": 0.2,
+      "puntaRossa": 2,
+      "blocco": 1,
+      "colori": { "punta": "#e8344e", "a": "#3d7fc6", "b": "#eef2f6" }
+    }
+  },
+
+  // ==========================================================================
   // SCHEMI DELLA SOCIETÀ
   // --------------------------------------------------------------------------
   // Uno schema è sempre ANIMATO: una sequenza di fotogrammi (posizione 1, 2, 3...).
@@ -73,7 +106,9 @@ const DATI = {
   //   "intero" = campo intero
   // "partenze" = come si mettono i giocatori quando si crea un nuovo schema di
   //   quella categoria: "formazione" è l'id di una formazione (vedi più sotto,
-  //   "formazioni"). Se le partenze sono più di una, nella finestra
+  //   "formazioni"); "vuota": true = vasca vuota (resta solo il pallone).
+  // "sezione": "esercizi" = la categoria sta nella sezione Esercizi del menu
+  //   (con il suo pulsante "Nuovo esercizio"); senza = sezione Schemi. Se le partenze sono più di una, nella finestra
   //   "Nuovo schema" si sceglie quale usare (la prima è quella proposta).
   "categorieSchemi": [
     { "id": "schierati",   "nome": "Schierati",                 "vista": "meta",
@@ -82,7 +117,11 @@ const DATI = {
       "partenze": [ { "nome": "4-2", "formazione": "sup-4-2" },
                     { "nome": "3-3", "formazione": "sup-3-3" } ] },
     { "id": "transizione", "nome": "Transizione e controfughe", "vista": "intero",
-      "partenze": [ { "nome": "Schierati", "formazione": "schierati" } ] }
+      "partenze": [ { "nome": "Schierati", "formazione": "schierati" } ] },
+    // Esercizi di allenamento: si parte con la vasca vuota (solo il pallone),
+    // da riempire con giocatori e materiale (coni, porte, corsie...)
+    { "id": "esercizi",    "nome": "Esercizi",                  "vista": "intero", "sezione": "esercizi",
+      "partenze": [ { "nome": "Vasca vuota", "vuota": true } ] }
   ],
 
   // Schemi "fissi" della società: compaiono nel menu Schemi di TUTTI i
@@ -604,6 +643,234 @@ const DATI = {
             {"id": "pmwwto3ht-16", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 8.38, "y": 10.03}
           ], "disegni": [] }
       ]
+    },
+    {
+      "id": "smwyri4pjwh1j",
+      "nome": "Controfuga 2vs1",
+      "categoria": "transizione",
+      "aggiornato": "2026-11-27T09:11:36.508Z",
+      "impostazioni": {"dimensione": "piccoli", "tipoCampo": "fin"},
+      "squadraInAttacco": "rossa",
+      "fotogrammi": [
+        // fotogramma 1
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.65, "y": 8.35},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 12.99, "y": 7.23},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 14.74, "y": 7.97},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 12.72, "y": 8.19}
+          ], "disegni": [] },
+        // fotogramma 2
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.17, "y": 6.29},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.79, "y": 3.51},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.68, "y": 9.11},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 3.48, "y": 9.57}
+          ], "disegni": [] },
+        // fotogramma 3
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 1.59, "y": 7.6},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.79, "y": 3.51},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.01, "y": 8.72},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 2.81, "y": 9.31}
+          ], "disegni": [] },
+        // fotogramma 4
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 1.59, "y": 7.6},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.79, "y": 3.51},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.01, "y": 8.72},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 3.67, "y": 3.83}
+          ], "disegni": [] },
+        // fotogramma 5
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 1.59, "y": 7.6},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.79, "y": 3.51},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.01, "y": 8.72},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": -0.38, "y": 5.71}
+          ], "disegni": [] },
+        // fotogramma 6
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 1.59, "y": 7.6},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.79, "y": 3.51},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.01, "y": 8.72},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": -0.38, "y": 5.71}
+          ], "disegni": [] }
+      ]
+    },
+    {
+      "id": "smwyrkzhhk1qk",
+      "nome": "Controfughe 3vs2",
+      "categoria": "transizione",
+      "aggiornato": "2026-11-27T09:13:52.423Z",
+      "impostazioni": {"dimensione": "piccoli", "tipoCampo": "fin"},
+      "squadraInAttacco": "rossa",
+      "fotogrammi": [
+        // fotogramma 1
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 6.5},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.52, "y": 8.86},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 10.1},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 14.59, "y": 4.16},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 14.58, "y": 8.41},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 12.86, "y": 8.24}
+          ], "disegni": [] },
+        // fotogramma 2
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.42, "y": 5.27},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.26, "y": 7.9},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 2.32, "y": 11.03}
+          ], "disegni": [] },
+        // fotogramma 3
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.32, "y": 5.9},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.2, "y": 8.64},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 6.86, "y": 7.38}
+          ], "disegni": [] },
+        // fotogramma 4
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.31, "y": 5.45},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.21, "y": 8.44},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 2.88, "y": 3.78}
+          ], "disegni": [] },
+        // fotogramma 5
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.31, "y": 5.45},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.21, "y": 8.44},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": 7.1, "y": 6.56}
+          ], "disegni": [] },
+        // fotogramma 6
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.31, "y": 5.45},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.21, "y": 8.44},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": -0.38, "y": 7.52}
+          ], "disegni": [] },
+        // fotogramma 7
+        { "pezzi": [
+            {"id": "pmwyrg4c0-1", "tipo": "portiere", "squadra": "rossa", "numero": null, "x": 0.15, "y": 6.5},
+            {"id": "pmwyrg4c0-2", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.31, "y": 5.45},
+            {"id": "pmwyrg4c0-3", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 1.9},
+            {"id": "pmwyrg4c0-4", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 16.4, "y": 11.1},
+            {"id": "pmwyrg4c0-5", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 13.6, "y": 3.5},
+            {"id": "pmwyrg4c0-6", "tipo": "giocatore", "squadra": "rossa", "numero": null, "x": 2.21, "y": 8.44},
+            {"id": "pmwyrg4c0-7", "tipo": "portiere", "squadra": "blu", "numero": null, "x": 18.85, "y": 6.5},
+            {"id": "pmwyrg4c0-8", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 17.55, "y": 6.5},
+            {"id": "pmwyrg4c0-9", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 16.97, "y": 2.9},
+            {"id": "pmwyrg4c0-10", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 6.08, "y": 6.67},
+            {"id": "pmwyrg4c0-11", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.19, "y": 3.17},
+            {"id": "pmwyrg4c0-12", "tipo": "giocatore", "squadra": "blu", "numero": null, "x": 2.18, "y": 10.13},
+            {"id": "pmwyrg4c0-13", "tipo": "pallone", "x": -0.38, "y": 7.52}
+          ], "disegni": [] }
+      ]
     }
   ],
 
@@ -708,6 +975,40 @@ const DATI = {
       "conDifesa": "difesa-uomo"
     },
 
+    {
+      // Dopo gol: ripartenza da metà campo. Posizioni misurate sulle immagini
+      // dell'allenatore e rese simmetriche (le due squadre sono una lo
+      // specchio dell'altra rispetto alla metà campo).
+      // Questa formazione muove la squadra che attacca la porta di destra
+      // (quella che ha segnato); "conDifesa" mette l'altra squadra, che
+      // riceve il pallone. Le "d" sono misurate dalla porta di destra:
+      // campo regolamentare (25 m) metà = 12,5; campo piccoli (19 m) metà = 9,5.
+      "id": "dopo-gol",
+      "nome": "Dopo gol",
+      "categoria": "Parità",
+      "squadra": "attacco",
+      "posizioni": {
+        "7": [
+          { "d": 13.18, "l": 0 },
+          { "d": 13.18, "l": -5.7 },
+          { "d": 13.18, "l": 5.7 },
+          { "d": 16.95, "l": -4.5 },
+          { "d": 17.7,  "l": 0 },
+          { "d": 16.95, "l": 4.5 }
+        ],
+        "6": [
+          { "d": 10.12, "l": 0 },
+          { "d": 10.12, "l": -3.2 },
+          { "d": 10.12, "l": 3.2 },
+          { "d": 13.1,  "l": -2.0 },
+          { "d": 13.1,  "l": 2.0 }
+        ]
+      },
+      // Il pallone va alla squadra che ha subito il gol (nella sua metà)
+      "pallone": { "7": { "d": 10.9, "l": 0.15 }, "6": { "d": 7.8, "l": 0.15 } },
+      "conDifesa": "dopo-gol-ricevono"
+    },
+
     // ---------------- PARITÀ · DIFESA ----------------
     {
       "id": "difesa-uomo",
@@ -755,7 +1056,7 @@ const DATI = {
       // Zona a M: difensori delle ali larghi e vicini alla porta, uno accanto
       // al centroboa, uno davanti a lui e due più fuori (il disegno forma una "M")
       "id": "zona-m",
-      "nome": "Zona a M",
+      "nome": "Zona M",
       "gruppo": "Difesa a zona",
       "categoria": "Parità",
       "squadra": "difesa",
@@ -859,6 +1160,32 @@ const DATI = {
     //   Ogni voce ha "palla" (una posizione di riferimento) e le "posizioni"
     //   dei difensori. Si usa la voce con la palla di riferimento più vicina
     //   alla palla vera: spostando la palla, la difesa scivola sulla voce giusta.
+    {
+      // Dopo gol, la squadra che RICEVE il pallone: specchio esatto di
+      // "dopo-gol" rispetto alla metà campo. Usata in automatico da "Dopo gol".
+      "id": "dopo-gol-ricevono",
+      "nome": "Dopo gol (chi riceve)",
+      "nascosta": true,
+      "categoria": "Parità",
+      "squadra": "difesa",
+      "posizioni": {
+        "7": [
+          { "d": 11.82, "l": 0 },
+          { "d": 11.82, "l": -5.7 },
+          { "d": 11.82, "l": 5.7 },
+          { "d": 8.05,  "l": -4.5 },
+          { "d": 7.3,   "l": 0 },
+          { "d": 8.05,  "l": 4.5 }
+        ],
+        "6": [
+          { "d": 8.88, "l": 0 },
+          { "d": 8.88, "l": -3.2 },
+          { "d": 8.88, "l": 3.2 },
+          { "d": 5.9,  "l": -2.0 },
+          { "d": 5.9,  "l": 2.0 }
+        ]
+      }
+    },
     {
       // Contro il 4-2: misurata sulle quattro immagini dell'allenatore.
       // Tre difensori davanti scivolano verso il lato della palla,

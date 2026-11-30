@@ -78,6 +78,10 @@ html, body {
 .barra button.attivo,
 .barra button.aperto { background: var(--evidenza); color: #fff; }
 .barra button.in-arrivo { opacity: 0.35; }
+/* Pulsante Linee: la barra obliqua compare solo quando le linee sono nascoste */
+#pulsante-linee .barra-linee { display: none; }
+#pulsante-linee.linee-nascoste .barra-linee { display: inline; }
+#pulsante-linee.linee-nascoste { color: var(--evidenza-testo, #8fb8ff); }
 .barra button[hidden] { display: none; }
 
 /* Icone a linea, tutte dello stesso stile */
@@ -366,6 +370,24 @@ body.con-fotogrammi #app { padding-bottom: 72px; }
 .riga-schema { display: flex; gap: 2px; }
 .pannello .riga-schema [data-apri-schema] { flex: 1; justify-content: space-between; min-width: 0; }
 .pannello .riga-schema small { font-size: 11px; color: var(--testo-tenue); }
+.pannello .riga-schema .voce { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.pannello .riga-schema [data-apri-schema] small { flex: none; }
+/* Etichetta colorata con il nome dell'allenatore */
+.tag-autore {
+  flex: none;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 7px;
+  border: 1px solid;
+  border-radius: 999px;
+}
+.tag-autore[hidden] { display: none; }
+#nome-schema .tag-autore { margin-left: 8px; vertical-align: 1px; }
 .pannello .riga-schema .elimina { flex: none; width: 44px; justify-content: center; color: var(--testo-tenue); }
 .pannello .riga-schema .elimina:hover { color: var(--rosso); }
 
@@ -418,3 +440,114 @@ body.con-fotogrammi #app { padding-bottom: 72px; }
   .barra { padding: 4px; border-radius: 18px; }
   .barra button { width: 40px; height: 40px; }
 }
+
+/* ==========================================================================
+   TABLET E TELEFONO
+   ========================================================================== */
+
+/* Niente menu "copia/salva immagine" tenendo premuto, niente zoom col doppio tocco */
+body { -webkit-touch-callout: none; }
+button { touch-action: manipulation; }
+
+/* Spazio per la "tacca" e la barra in basso dell'iPhone (safe area) */
+#app {
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+#zona-campo { min-width: 0; min-height: 0; }
+#nome-schema { top: max(8px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+#barra-fotogrammi { bottom: max(10px, env(safe-area-inset-bottom)); }
+body.con-fotogrammi #app { padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 64px); }
+
+/* I pannelli non escono mai dallo schermo */
+.pannello { max-width: calc(100vw - 20px); min-width: min(220px, calc(100vw - 20px)); }
+
+/* --- SCHERMO VERTICALE (classe "verticale" messa da app.js) ---
+   Barra degli strumenti in alto, barra delle impostazioni in basso,
+   campo in mezzo, il più grande possibile. */
+body.verticale #app {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  padding-top: calc(max(10px, env(safe-area-inset-top)) + 16px); /* posto per il nome dello schema */
+}
+body.verticale #zona-campo { width: 100%; }
+body.verticale .barra { flex-direction: row; }
+body.verticale #nome-schema { left: 0; right: 0; text-align: center; }
+
+/* --- SCHERMI BASSI (iPhone in orizzontale) --- */
+@media (max-height: 520px) {
+  #app { gap: 6px; }
+  .barra { gap: 2px; padding: 4px; border-radius: 16px; }
+  .barra button { width: 38px; height: 38px; border-radius: 11px; }
+  .barra svg { width: 21px; height: 21px; }
+  #barra-fotogrammi { padding: 4px 6px; gap: 4px; }
+  #barra-fotogrammi button { width: 38px; height: 38px; }
+  body.con-fotogrammi #app { padding-bottom: calc(max(6px, env(safe-area-inset-bottom)) + 52px); }
+  .pannello button { min-height: 38px; }
+}
+
+/* --- SCHERMI STRETTI (iPhone in verticale) --- */
+@media (max-width: 520px) {
+  .barra { gap: 2px; padding: 4px; }
+  .barra button { width: 42px; height: 42px; }
+  #barra-fotogrammi button { width: 40px; height: 40px; }
+}
+
+/* Icone del materiale nel menu Aggiungi */
+.pallino.palla-medica { background: #7a5a3a; border: 2px solid #4e3823; width: 20px; height: 20px; }
+.icona-cono {
+  flex: none; width: 0; height: 0; margin: 0 2px;
+  border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid;
+}
+.icona-cono.gialla { border-bottom-color: #f5c542; }
+.icona-cono.rossa { border-bottom-color: #e5484d; }
+.icona-porta { flex: none; width: 18px; height: 12px; border: 2.5px solid #fff; border-left: none; border-radius: 0 4px 4px 0; }
+.icona-porta.piccola { width: 10px; height: 8px; margin: 0 4px; }
+.icona-corsia {
+  flex: none; width: 22px; height: 6px; border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #e8344e 0 4px, #fff 4px 8px, #3d7fc6 8px 12px, #fff 12px 16px);
+}
+
+/* Commento del fotogramma: in basso al centro del campo (in alto ci sono i messaggi) */
+#commento-fotogramma {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 16px));
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(12, 26, 53, 0.88);
+  border: 1px solid var(--barra-bordo);
+  color: var(--testo);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  z-index: 4;
+}
+#commento-fotogramma[hidden] { display: none; }
+/* Il pulsante 💬 si accende se il fotogramma ha un commento */
+#barra-fotogrammi button.con-commento { color: var(--giallo); }
+/* Casella di testo del commento */
+.campo-testo textarea {
+  font: inherit;
+  font-size: 16px;
+  color: var(--testo);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--barra-bordo);
+  border-radius: 10px;
+  padding: 10px 12px;
+  resize: vertical;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.campo-testo textarea:focus { border-color: rgba(90, 150, 255, 0.7); }
+
+#sezione-tipologia[hidden] { display: none; }
+#elenco-esercizi { display: flex; flex-direction: column; gap: 2px; max-width: 300px; }

@@ -5,6 +5,7 @@
 // Il campo viene sempre disegnato "orizzontale" (porte a sinistra e destra).
 // Per la vista "metà campo" il disegno viene ruotato di 90° in modo che la
 // porta di destra finisca in alto, e la metà di sinistra viene nascosta.
+// Con lo schermo in verticale anche il campo intero viene ruotato così.
 //
 // L'oggetto Vista converte tra:
 //   - coordinate della VASCA (x, y in metri, sempre le stesse)
@@ -13,8 +14,12 @@
 // vista restano esattamente dove sono.
 // ============================================================================
 
-// Spazio attorno alla vasca (in metri) per le porte
-const MARGINE = 1.4;
+// Spazio attorno alla vasca (in metri).
+// Dalla parte delle porte serve più spazio (la porta sporge di 1 m);
+// sui lati lunghi basta poco, così il campo è più grande sullo schermo
+// (soprattutto in metà campo su iPad orizzontale).
+const MARGINE = 1.4;        // lato con la porta
+const MARGINE_LATI = 0.6;   // lati lunghi della vasca
 
 // Aspetto delle linee del campo (spessori e misure in metri)
 const STILE_CAMPO = {
@@ -33,10 +38,21 @@ const STILE_CAMPO = {
   spazio: 0.22
 };
 
+// SCHERMO IN VERTICALE (tablet o telefono girato): il campo intero viene
+// disegnato in verticale, con la porta di destra in alto, così è più grande.
+// Lo decide aggiornaOrientamento() (app.js) guardando le misure della finestra.
+let schermoVerticale = false;
+
+// true quando il campo è ruotato di 90° (porta di destra in alto):
+// sempre in metà campo, e anche nel campo intero se lo schermo è verticale.
+function campoRuotato() {
+  return Stato.impostazioni.vista === "meta" || schermoVerticale;
+}
+
 const Vista = {
   // Da vasca (x, y) a schermo (sx, sy)
   aSchermo(x, y) {
-    if (Stato.impostazioni.vista === "meta") {
+    if (campoRuotato()) {
       const { L } = dimensioniCampo();
       return [y, L - x];   // rotazione di 90°: la porta di destra va in alto
     }
@@ -44,7 +60,7 @@ const Vista = {
   },
   // Da schermo (sx, sy) a vasca (x, y): l'operazione inversa
   daSchermo(sx, sy) {
-    if (Stato.impostazioni.vista === "meta") {
+    if (campoRuotato()) {
       const { L } = dimensioniCampo();
       return [L - sy, sx];
     }
@@ -61,20 +77,28 @@ function aggiornaVista() {
   const ritaglio = document.getElementById("rettangolo-ritaglio");
   const { L, W } = dimensioniCampo();
 
-  if (Stato.impostazioni.vista === "meta") {
-    const altezzaVisibile = L / 2; // esattamente fino alla metà campo
-    svg.setAttribute("viewBox", `${-MARGINE} ${-MARGINE} ${W + 2 * MARGINE} ${altezzaVisibile + MARGINE + 0.3}`);
+  if (campoRuotato()) {
     // rotate(-90) gira il disegno, translate lo riporta nell'inquadratura
     stratoCampo.setAttribute("transform", `translate(0 ${L}) rotate(-90)`);
+  } else {
+    stratoCampo.removeAttribute("transform");
+  }
+
+  if (Stato.impostazioni.vista === "meta") {
+    const altezzaVisibile = L / 2; // esattamente fino alla metà campo
+    svg.setAttribute("viewBox", `${-MARGINE_LATI} ${-MARGINE} ${W + 2 * MARGINE_LATI} ${altezzaVisibile + MARGINE + 0.3}`);
     // Nasconde tutto quello che sta sotto la metà campo
     ritaglio.setAttribute("x", -100);
     ritaglio.setAttribute("y", -100);
     ritaglio.setAttribute("width", W + 200);
     ritaglio.setAttribute("height", altezzaVisibile + 100);
     contenuto.setAttribute("clip-path", "url(#ritaglio)");
+  } else if (schermoVerticale) {
+    // Campo intero in verticale: larghezza W, altezza L
+    svg.setAttribute("viewBox", `${-MARGINE_LATI} ${-MARGINE} ${W + 2 * MARGINE_LATI} ${L + 2 * MARGINE}`);
+    contenuto.removeAttribute("clip-path");
   } else {
-    svg.setAttribute("viewBox", `${-MARGINE} ${-MARGINE} ${L + 2 * MARGINE} ${W + 2 * MARGINE}`);
-    stratoCampo.removeAttribute("transform");
+    svg.setAttribute("viewBox", `${-MARGINE} ${-MARGINE_LATI} ${L + 2 * MARGINE} ${W + 2 * MARGINE_LATI}`);
     contenuto.removeAttribute("clip-path");
   }
 }
@@ -102,6 +126,15 @@ function disegnaCampo() {
   // Acqua
   const rb = STILE_CAMPO.bordoRaggio;
   creaSVG("rect", { x: 0, y: 0, width: L, height: W, rx: rb, ...STILE_CAMPO.acqua }, g);
+
+  // Linee in acqua nascoste (pulsante Linee nella barra destra): negli esercizi
+  // non si confondono con le corsie. Spariscono anche la metà campo, i 2 m
+  // e la linea verde; restano il bordo colorato e le porte.
+  if (Stato.impostazioni.linee === "no") {
+    disegnaBordo(g, L, W);
+    disegnaPorte(g, L, W);
+    return;
+  }
 
   // Linea di metà campo (leggera, tratteggiata): solo nella vista campo intero
   if (Stato.impostazioni.vista !== "meta") {
