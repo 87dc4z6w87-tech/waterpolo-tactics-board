@@ -17,6 +17,7 @@ const Stato = {
   impostazioni: {
     tipoCampo: "internazionale",   // "internazionale" oppure "fin" (= PallanuotoItalia)
     vista: "intero",               // "intero" oppure "meta"
+    linee: "si",                   // linee in acqua (2 m / area e linea verde): "si" o "no"
     dimensione: DATI.campo.dimensionePredefinita  // "regolamentare" oppure "piccoli"
   },
   // Ogni pezzo: { id, tipo: "giocatore"|"portiere"|"pallone", squadra: "rossa"|"blu", numero, x, y }
@@ -40,6 +41,8 @@ const Stato = {
   // Schema aperto (id, vedi schemi.js) e suo nome; null = lavagna libera
   schemaAperto: null,
   nomeSchema: "Lavagna libera",
+  // Allenatore che ha creato lo schema aperto ("" = non scritto)
+  autoreSchema: "",
   // SCHEMA ANIMATO in lavorazione (vedi animazione.js):
   //   fotogrammi = [{ pezzi, disegni }, ...] oppure null (lavagna libera)
   //   fotogrammaAttivo = quale fotogramma si sta guardando/modificando.
@@ -86,7 +89,8 @@ function nuovoId() {
   return "p" + Date.now().toString(36) + "-" + contatoreId;
 }
 
-// Mette in campo i giocatori nelle posizioni iniziali di dati.js.
+// Mette in campo i giocatori nelle posizioni iniziali di dati.js e poi nella
+// formazione base (DATI.campo.formazioneBase, cioè "Schierati").
 // Quanti giocatori (7 o 6) dipende dal campo scelto.
 function creaPezziIniziali() {
   const schieramento = DATI.schieramentoIniziale[String(campoScelto().giocatori)];
@@ -108,6 +112,11 @@ function creaPezziIniziali() {
   Stato.pezzi = pezzi;
   Stato.squadraInAttacco = "rossa"; // nello schieramento iniziale attaccano i rossi
   Stato.difesaAttiva = null;
+  // Formazione base (formazioni.js è caricato dopo, ma questa funzione
+  // viene chiamata solo quando l'app è già partita)
+  if (DATI.campo.formazioneBase && typeof applicaFormazioneSubito === "function") {
+    applicaFormazioneSubito(DATI.campo.formazioneBase);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +137,7 @@ function salvaStato() {
       difesaAttiva: Stato.difesaAttiva,
       schemaAperto: Stato.schemaAperto,
       nomeSchema: Stato.nomeSchema,
+      autoreSchema: Stato.autoreSchema,
       fotogrammi: Stato.fotogrammi,
       fotogrammaAttivo: Stato.fotogrammaAttivo,
       categoriaSchema: Stato.categoriaSchema
@@ -147,6 +157,7 @@ function caricaStato() {
       if (Array.isArray(salvato.pezzi)) Stato.pezzi = salvato.pezzi;
       if (Array.isArray(salvato.disegni)) Stato.disegni = salvato.disegni;
       if (salvato.nomeSchema) Stato.nomeSchema = salvato.nomeSchema;
+      if (typeof salvato.autoreSchema === "string") Stato.autoreSchema = salvato.autoreSchema;
       if (salvato.schemaAperto) Stato.schemaAperto = salvato.schemaAperto;
       if (Array.isArray(salvato.fotogrammi) && salvato.fotogrammi.length > 0) {
         Stato.fotogrammi = salvato.fotogrammi;
@@ -192,6 +203,7 @@ function fotografia() {
     dimensione: Stato.impostazioni.dimensione,
     schemaAperto: Stato.schemaAperto,
     nomeSchema: Stato.nomeSchema,
+    autoreSchema: Stato.autoreSchema,
     fotogrammi: Stato.fotogrammi,
     fotogrammaAttivo: Stato.fotogrammaAttivo,
     categoriaSchema: Stato.categoriaSchema
@@ -216,6 +228,7 @@ function ripristinaFotografia(testo) {
   Stato.impostazioni.dimensione = f.dimensione;
   Stato.schemaAperto = f.schemaAperto ?? null;
   Stato.nomeSchema = f.nomeSchema || "Lavagna libera";
+  Stato.autoreSchema = f.autoreSchema || "";
   Stato.fotogrammi = f.fotogrammi ?? null;
   Stato.fotogrammaAttivo = f.fotogrammaAttivo || 0;
   Stato.categoriaSchema = f.categoriaSchema ?? null;

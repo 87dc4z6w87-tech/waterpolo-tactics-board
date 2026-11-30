@@ -193,6 +193,7 @@ async function salvaSchema() {
     id: esistente ? esistente.id : nuovoIdSchema(),
     nome,
     categoria: Stato.categoriaSchema,
+    autore: (Stato.autoreSchema || "").trim(),
     aggiornato: new Date().toISOString(),
     impostazioni: {
       dimensione: Stato.impostazioni.dimensione,
@@ -247,6 +248,7 @@ function apriSchema(id) {
   Stato.difesaAttiva = null;
   Stato.schemaAperto = s.id;
   Stato.nomeSchema = s.nome;
+  Stato.autoreSchema = typeof s.autore === "string" ? s.autore : "";
   if (strumento) scegliStrumento(null);
   chiudiPannelli();
   ridisegnaTutto();
@@ -295,6 +297,7 @@ function nuovaLavagna() {
   Stato.disegni = [];
   Stato.schemaAperto = null;
   Stato.nomeSchema = "Lavagna libera";
+  Stato.autoreSchema = "";
   if (strumento) scegliStrumento(null);
   chiudiPannelli();
   ridisegnaTutto();
@@ -389,20 +392,49 @@ function importaSchemi(file) {
 //                tipologia dello schema aperto (i giocatori restano dove sono)
 // ---------------------------------------------------------------------------
 let modoFinestra = "nuovo";
+let sezioneFinestra = "schemi"; // "schemi" oppure "esercizi"
 let tipologiaScelta = null;
 let partenzaScelta = 0; // indice in "partenze" della tipologia scelta
 
+// In quale sezione del menu sta una categoria: "schemi" o "esercizi"
+// (vedi "sezione" in dati.js → categorieSchemi)
+function sezioneDi(idCategoria) {
+  return (categoriaSchema(idCategoria) || {}).sezione || "schemi";
+}
+function categorieDellaSezione(sezione) {
+  return DATI.categorieSchemi.filter(c => (c.sezione || "schemi") === sezione);
+}
+
+// modo: "nuovo" (Nuovo schema), "nuovo-esercizio" (Nuovo esercizio)
+// oppure "dettagli" (matita della barra: nome e tipologia dello schema aperto)
 function apriFinestraSchema(modo) {
   if (inRiproduzione) return;
-  modoFinestra = modo;
-  const nuovo = modo === "nuovo";
+  const esercizio = modo === "nuovo-esercizio";
+  modoFinestra = modo === "dettagli" ? "dettagli" : "nuovo";
+  sezioneFinestra = esercizio ? "esercizi" : modo === "dettagli" ? sezioneDi(Stato.categoriaSchema) : "schemi";
+  const nuovo = modoFinestra === "nuovo";
+  const perEsercizi = sezioneFinestra === "esercizi";
   chiudiPannelli();
-  document.getElementById("titolo-finestra-schema").textContent = nuovo ? "Nuovo schema" : "Nome e tipologia";
-  document.getElementById("conferma-finestra-schema").textContent = nuovo ? "Crea schema" : "Applica";
+  document.getElementById("titolo-finestra-schema").textContent =
+    nuovo ? (perEsercizi ? "Nuovo esercizio" : "Nuovo schema") : (perEsercizi ? "Nome dell'esercizio" : "Nome e tipologia");
+  document.getElementById("etichetta-nome-schema").textContent =
+    perEsercizi ? (nuovo ? "Nome nuovo esercizio" : "Nome dell'esercizio") : (nuovo ? "Nome nuovo schema" : "Nome dello schema");
+  document.getElementById("conferma-finestra-schema").textContent =
+    nuovo ? (perEsercizi ? "Crea esercizio" : "Crea schema") : "Applica";
   document.getElementById("nota-finestra-schema").hidden = !nuovo;
+  document.getElementById("nota-finestra-schema").textContent = perEsercizi
+    ? "Si parte con la vasca vuota a campo intero: aggiungi giocatori e materiale, poi i fotogrammi con + nella barra in basso."
+    : "I giocatori si mettono nella posizione di partenza (fotogramma 1): poi aggiungi i fotogrammi con + nella barra in basso.";
   const campoNome = document.getElementById("nome-nuovo-schema");
+  campoNome.placeholder = perEsercizi ? "Es. Passaggi a triangolo con 3 coni" : "Es. Superiorità con tiro dal palo";
   campoNome.value = nuovo ? "" : Stato.nomeSchema;
-  tipologiaScelta = nuovo ? null : Stato.categoriaSchema;
+  // Allenatore: per uno schema nuovo si propone l'ultimo nome scritto
+  document.getElementById("autore-schema").value = nuovo ? ultimoAutore() : (Stato.autoreSchema || "");
+  // Se nella sezione c'è una sola categoria (Esercizi) è già scelta e non si mostra
+  const categorie = categorieDellaSezione(sezioneFinestra);
+  tipologiaScelta = nuovo ? (categorie.length === 1 ? categorie[0].id : null) : Stato.categoriaSchema;
+  partenzaScelta = 0;
+  document.getElementById("sezione-tipologia").hidden = categorie.length < 2;
   disegnaTipologie();
   document.getElementById("finestra-schema").hidden = false;
   campoNome.focus();
@@ -429,7 +461,7 @@ function scegliPartenza(indice) {
 function disegnaTipologie() {
   const contenitore = document.getElementById("tipologie-schema");
   contenitore.replaceChildren();
-  for (const c of DATI.categorieSchemi) {
+  for (const c of categorieDellaSezione(sezioneFinestra)) {
     const b = document.createElement("button");
     b.dataset.tipologia = c.id;
     b.classList.toggle("scelto", c.id === tipologiaScelta);
@@ -456,19 +488,14 @@ function disegnaTipologie() {
 // sua difesa) senza animazione: diventerà il fotogramma 1 del nuovo schema.
 function preparaPartenza(categoria) {
   const partenza = (categoria.partenze || [])[partenzaScelta];
-  const formazione = partenza && DATI.formazioni.find(f => f.id === partenza.formazione);
-  if (!formazione) return true; // nessuna partenza: si usa la lavagna com'è
-  const elenco = formazione.posizioni || formazione.posizioniPalla;
-  if (elenco && !elenco[chiaveNumeroGiocatori()]) {
+  if (!partenza) return true; // nessuna partenza: si usa la lavagna com'è
+  if (partenza.vuota) {
+    // Esercizi: si parte con la vasca vuota (solo il pallone)
+    Stato.pezzi = Stato.pezzi.filter(p => p.tipo === "pallone");
+    Stato.difesaAttiva = null;
+  } else if (!applicaFormazioneSubito(partenza.formazione)) {
     mostraAvviso(`${partenza.nome}: non disponibile su questo campo`);
     return false;
-  }
-  if (formazione.squadra === "attacco") {
-    applicaAttacco(formazione);
-    const difesa = DATI.formazioni.find(f => f.id === formazione.conDifesa);
-    if (difesa) applicaDifesa(difesa);
-  } else {
-    applicaDifesa(formazione);
   }
   Stato.disegni = []; // si parte puliti, senza frecce
   return true;
@@ -487,16 +514,55 @@ function confermaFinestraSchema() {
     mostraAvviso("Scegli la tipologia");
     return;
   }
+  const autore = document.getElementById("autore-schema").value.trim();
+  ricordaAutore(autore);
   if (modoFinestra === "nuovo") {
     if (!preparaPartenza(categoriaSchema(tipologiaScelta))) return;
     chiudiFinestraSchema();
-    iniziaSchema(tipologiaScelta, nome);
+    iniziaSchema(tipologiaScelta, nome, autore);
   } else {
     chiudiFinestraSchema();
     Stato.nomeSchema = nome;
+    Stato.autoreSchema = autore;
     cambiaCategoriaSchema(tipologiaScelta); // ridisegna e salva
     mostraAvviso("Ricordati di salvare lo schema");
   }
+}
+
+// ---------------------------------------------------------------------------
+// ALLENATORE che ha creato lo schema: etichetta ("tag") colorata
+// ---------------------------------------------------------------------------
+
+// L'ultimo nome scritto si ricorda nel browser, così non va riscritto ogni volta
+const CHIAVE_AUTORE = "lavagna-pallanuoto-allenatore";
+function ultimoAutore() {
+  try { return localStorage.getItem(CHIAVE_AUTORE) || ""; } catch (errore) { return ""; }
+}
+function ricordaAutore(nome) {
+  try { if (nome) localStorage.setItem(CHIAVE_AUTORE, nome); } catch (errore) { /* niente */ }
+}
+
+// Ogni allenatore ha sempre lo stesso colore: si calcola dal nome
+// (stesso nome → stesso numero → stesso colore della lista).
+const COLORI_AUTORI = ["#f59e0b", "#10b981", "#a78bfa", "#ec4899", "#06b6d4", "#f97316", "#84cc16", "#60a5fa"];
+function coloreAutore(nome) {
+  const chiave = nome.trim().toLowerCase();
+  let numero = 0;
+  for (const lettera of chiave) numero = (numero * 31 + lettera.codePointAt(0)) % 100003;
+  return COLORI_AUTORI[numero % COLORI_AUTORI.length];
+}
+
+// Riempie un'etichetta con il nome dell'allenatore e il suo colore
+// (se il nome manca l'etichetta si nasconde)
+function coloraTagAutore(elemento, nome) {
+  const testo = (nome || "").trim();
+  elemento.hidden = !testo;
+  if (!testo) return;
+  const colore = coloreAutore(testo);
+  elemento.textContent = testo;
+  elemento.style.color = colore;
+  elemento.style.borderColor = colore;
+  elemento.style.background = colore + "26"; // stesso colore, quasi trasparente
 }
 
 // Cartelle aperte nel pannello Schemi (si ricordano finché l'app è aperta)
@@ -508,20 +574,30 @@ function ricordaCartella(id, aperta) {
 
 // Pannello "Schemi" (barra destra): una CARTELLA per categoria (si apre e si
 // chiude toccandola) con dentro i suoi schemi, della società e personali.
+// Due sezioni: Schemi (Schierati, Superiorità o inferiorità, Transizione)
+// ed Esercizi (cartella Esercizi), ognuna con il suo pulsante "Nuovo".
 function riempiElencoSchemi() {
-  const contenitore = document.getElementById("elenco-schemi");
-  contenitore.replaceChildren();
   const schemi = tuttiGliSchemi();
+  // Una cartella per categoria della sezione, con i suoi schemi
+  const cartelleDi = sezione => categorieDellaSezione(sezione)
+    .map(c => ({ id: c.id, nome: c.nome, schemi: schemi.filter(s => s.categoria === c.id) }));
 
-  // Cartelle: le tre categorie di dati.js, più "Altri" solo se serve
-  const cartelle = DATI.categorieSchemi.map(c => ({ id: c.id, nome: c.nome, schemi: schemi.filter(s => s.categoria === c.id) }));
+  // Sezione Schemi: le sue categorie, più "Altri" solo se serve
+  const cartelleSchemi = cartelleDi("schemi");
   const altri = schemi.filter(s => !categoriaSchema(s.categoria));
-  if (altri.length > 0) cartelle.push({ id: "altri", nome: "Altri", schemi: altri });
+  if (altri.length > 0) cartelleSchemi.push({ id: "altri", nome: "Altri", schemi: altri });
 
   // La cartella dello schema aperto si apre da sola
   const aperto = schemi.find(s => s.id === Stato.schemaAperto);
   if (aperto) cartelleAperte.add(categoriaSchema(aperto.categoria) ? aperto.categoria : "altri");
 
+  disegnaCartelle(document.getElementById("elenco-schemi"), cartelleSchemi);
+  disegnaCartelle(document.getElementById("elenco-esercizi"), cartelleDi("esercizi"));
+}
+
+// Disegna le cartelle (che si aprono e chiudono) dentro "contenitore"
+function disegnaCartelle(contenitore, cartelle) {
+  contenitore.replaceChildren();
   for (const cartella of cartelle) {
     const intestazione = document.createElement("button");
     intestazione.dataset.tendina = cartella.id;
@@ -551,8 +627,9 @@ function riempiElencoSchemi() {
       const apri = document.createElement("button");
       apri.dataset.apriSchema = s.id;
       apri.classList.toggle("scelto", s.id === Stato.schemaAperto);
-      apri.innerHTML = `<span class="voce"></span><small></small>`;
+      apri.innerHTML = `<span class="voce"></span><span class="tag-autore" hidden></span><small></small>`;
       apri.querySelector(".voce").textContent = s.nome;
+      coloraTagAutore(apri.querySelector(".tag-autore"), s.autore);
       apri.querySelector("small").textContent = (s.societa ? "società · " : "") + `${fotogrammiDi(s).length} fot.`;
       riga.appendChild(apri);
       if (schemaModificabile(s)) {

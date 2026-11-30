@@ -17,7 +17,8 @@
 
 const TEMPI_ANIMAZIONE = {
   movimento: 1400, // millisecondi per passare da un fotogramma al successivo
-  pausa: 900       // millisecondi di sosta su ogni fotogramma (per leggere le frecce)
+  pausa: 900,      // millisecondi di sosta su ogni fotogramma (per leggere le frecce)
+  pausaCommento: 1600 // sosta in più se il fotogramma ha un commento
 };
 
 let inRiproduzione = false;
@@ -38,6 +39,7 @@ function categoriaSchema(id) {
 function sincronizzaFotogramma() {
   if (!inSchema() || inRiproduzione) return;
   Stato.fotogrammi[Stato.fotogrammaAttivo] = {
+    ...Stato.fotogrammi[Stato.fotogrammaAttivo], // tiene il commento
     pezzi: copia(Stato.pezzi),
     disegni: copia(Stato.disegni)
   };
@@ -58,7 +60,7 @@ function caricaFotogramma(i) {
 // Nuovo schema con nome e categoria (dalla finestra "Nuovo schema"):
 // la lavagna attuale diventa il fotogramma 1 e il campo si apre nella
 // vista della categoria.
-function iniziaSchema(idCategoria, nome) {
+function iniziaSchema(idCategoria, nome, autore) {
   const categoria = categoriaSchema(idCategoria);
   if (!categoria) return;
   if (strumento) scegliStrumento(null);
@@ -67,6 +69,7 @@ function iniziaSchema(idCategoria, nome) {
   Stato.categoriaSchema = categoria.id;
   Stato.schemaAperto = null;
   Stato.nomeSchema = nome;
+  Stato.autoreSchema = autore || "";
   Stato.impostazioni.vista = categoria.vista;
   chiudiPannelli();
   ridisegnaTutto();
@@ -90,6 +93,7 @@ function chiudiSchema() {
   Stato.categoriaSchema = null;
   Stato.schemaAperto = null;
   Stato.nomeSchema = "Lavagna libera";
+  Stato.autoreSchema = "";
   chiudiPannelli();
   ridisegnaTutto();
   mostraAvviso("Schema chiuso (puoi annullare)");
@@ -111,6 +115,7 @@ function aggiungiFotogramma() {
   sincronizzaFotogramma();
   const nuovo = copia(Stato.fotogrammi[Stato.fotogrammaAttivo]);
   nuovo.disegni = []; // le frecce del fotogramma precedente non servono più
+  delete nuovo.commento; // e nemmeno il suo commento
   Stato.fotogrammi.splice(Stato.fotogrammaAttivo + 1, 0, nuovo);
   caricaFotogramma(Stato.fotogrammaAttivo + 1);
   ridisegnaTutto();
@@ -156,9 +161,11 @@ async function riproduci() {
   disegnaDisegni();
   disegnaPezzi();
   aggiornaBarraFotogrammi();
+  // Con un commento la sosta è più lunga, per avere il tempo di leggerlo
+  const sosta = () => TEMPI_ANIMAZIONE.pausa + (commentoAttivo() ? TEMPI_ANIMAZIONE.pausaCommento : 0);
 
   for (let k = 0; k < Stato.fotogrammi.length - 1; k++) {
-    await attendi(TEMPI_ANIMAZIONE.pausa); // sosta per leggere le frecce
+    await attendi(sosta()); // sosta per leggere frecce e commento
     if (fermaRiproduzione) break;
     const prima = new Map(Stato.pezzi.map(p => [p.id, { x: p.x, y: p.y }]));
     caricaFotogramma(k + 1);
@@ -168,6 +175,7 @@ async function riproduci() {
     aggiornaBarraFotogrammi();
     await animaDa(prima, TEMPI_ANIMAZIONE.movimento);
     disegnaDisegni(); // frecce del fotogramma raggiunto
+    mostraCommento();
   }
 
   inRiproduzione = false;
@@ -196,7 +204,10 @@ function aggiornaBarraFotogrammi() {
   const attiva = inSchema();
   barra.hidden = !attiva;
   document.body.classList.toggle("con-fotogrammi", attiva);
-  if (!attiva) return;
+  if (!attiva) {
+    mostraCommento();
+    return;
+  }
 
   const elenco = document.getElementById("elenco-fotogrammi");
   elenco.replaceChildren();
@@ -215,7 +226,60 @@ function aggiornaBarraFotogrammi() {
     ? '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>'
     : '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
   play.title = inRiproduzione ? "Ferma" : "Riproduci lo schema";
-  for (const azione of ["aggiungi-fotogramma", "elimina-fotogramma"]) {
+  mostraCommento();
+  for (const azione of ["aggiungi-fotogramma", "elimina-fotogramma", "commento-fotogramma"]) {
     barra.querySelector(`[data-azione="${azione}"]`).disabled = inRiproduzione;
   }
+}
+
+// ---------------------------------------------------------------------------
+// COMMENTI DEI FOTOGRAMMI
+// Ogni fotogramma può avere un commento (es. "il 2 nuota verso il palo"),
+// salvato in fotogrammi[i].commento. Si scrive con il pulsante 💬 della
+// barra e compare in basso sul campo, anche durante la riproduzione.
+// ---------------------------------------------------------------------------
+const LUNGHEZZA_COMMENTO = 200;
+
+function commentoAttivo() {
+  if (!inSchema()) return "";
+  const f = Stato.fotogrammi[Stato.fotogrammaAttivo];
+  return (f && f.commento) || "";
+}
+
+// Mostra (o nasconde) il commento del fotogramma attivo sopra il campo
+function mostraCommento() {
+  const riquadro = document.getElementById("commento-fotogramma");
+  const testo = commentoAttivo();
+  riquadro.hidden = !testo;
+  riquadro.textContent = testo;
+  const pulsante = document.querySelector('[data-azione="commento-fotogramma"]');
+  if (pulsante) pulsante.classList.toggle("con-commento", !!testo);
+}
+
+function apriCommento() {
+  if (inRiproduzione || !inSchema()) return;
+  chiudiPannelli();
+  document.getElementById("titolo-commento").textContent = `Commento del fotogramma ${Stato.fotogrammaAttivo + 1}`;
+  const casella = document.getElementById("testo-commento");
+  casella.value = commentoAttivo();
+  document.getElementById("finestra-commento").hidden = false;
+  casella.focus();
+}
+
+function chiudiCommento() {
+  document.getElementById("finestra-commento").hidden = true;
+  document.getElementById("testo-commento").blur();
+}
+
+function salvaCommento() {
+  if (!inSchema()) return;
+  const testo = document.getElementById("testo-commento").value.trim().slice(0, LUNGHEZZA_COMMENTO);
+  sincronizzaFotogramma();
+  const f = Stato.fotogrammi[Stato.fotogrammaAttivo];
+  if (testo) f.commento = testo;
+  else delete f.commento;
+  chiudiCommento();
+  salvaStato();
+  mostraCommento();
+  mostraAvviso(testo ? "Commento salvato (ricordati di salvare lo schema)" : "Commento tolto");
 }

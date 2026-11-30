@@ -7,6 +7,10 @@
 
 // Ridisegna campo e pezzi, aggiorna i pulsanti e salva.
 function ridisegnaTutto() {
+  // Alcune dimensioni di campo obbligano il tipo di campo
+  // (il campo piccoli è sempre PallanuotoItalia, vedi "tipoCampo" in dati.js)
+  const tipoObbligato = campoScelto().tipoCampo;
+  if (tipoObbligato) Stato.impostazioni.tipoCampo = tipoObbligato;
   aggiornaVista();
   disegnaCampo();
   disegnaDisegni();
@@ -21,8 +25,23 @@ function aggiornaInterfaccia() {
     const chiave = bottone.dataset.imposta;
     bottone.classList.toggle("scelto", String(Stato.impostazioni[chiave]) === bottone.dataset.valore);
   });
+  // Tipo di campo obbligato (campo piccoli): l'altra scelta è spenta
+  const tipoObbligato = campoScelto().tipoCampo;
+  document.querySelectorAll('[data-imposta="tipoCampo"]').forEach(b => {
+    b.disabled = !!tipoObbligato && b.dataset.valore !== tipoObbligato;
+  });
+  document.getElementById("nota-tipo-campo").hidden = !tipoObbligato;
+  // Pulsante Linee: barrato quando le linee sono nascoste
+  const lineeNascoste = Stato.impostazioni.linee === "no";
+  const pulsanteLinee = document.getElementById("pulsante-linee");
+  pulsanteLinee.classList.toggle("linee-nascoste", lineeNascoste);
+  pulsanteLinee.title = lineeNascoste ? "Mostra le linee in acqua" : "Nascondi le linee in acqua";
+  // Pulsante Vista: il titolo dice cosa succede toccandolo
+  document.getElementById("pulsante-vista").title =
+    Stato.impostazioni.vista === "meta" ? "Passa al campo intero" : "Passa a metà campo";
   document.querySelector('[data-azione="numeri"]').classList.toggle("attivo", modalitaNumeri);
-  document.getElementById("nome-schema").textContent = Stato.nomeSchema;
+  document.getElementById("testo-nome-schema").textContent = Stato.nomeSchema;
+  coloraTagAutore(document.getElementById("tag-autore-schema"), inSchema() ? Stato.autoreSchema : "");
   const nomi = { rossa: "rossi", blu: "blu" };
   document.getElementById("info-attacco").textContent =
     `Attaccano i ${nomi[Stato.squadraInAttacco]}, difendono i ${nomi[squadraInDifesa()]}. Per scambiarli usa "Inverti squadre".`;
@@ -73,14 +92,47 @@ function apriPannello(id, bottone) {
   pannello.classList.add("aperto");
   bottone.classList.add("aperto");
 
-  // Posiziona il pannello accanto all'icona, dalla parte del campo
+  posizionaPannello(pannello, bottone);
+}
+
+// Mette il pannello accanto all'icona, dalla parte del campo:
+//   schermo orizzontale → barre ai lati, pannello a destra o a sinistra dell'icona;
+//   schermo verticale   → barre sopra e sotto, pannello sotto o sopra l'icona.
+// Se il pannello è più alto dello spazio libero, si accorcia e scorre.
+function posizionaPannello(pannello, bottone) {
   const r = bottone.getBoundingClientRect();
-  const daSinistra = bottone.closest(".barra").id === "barra-sinistra";
-  pannello.style.left = daSinistra ? `${r.right + 12}px` : "";
-  pannello.style.right = daSinistra ? "" : `${window.innerWidth - r.left + 12}px`;
-  const altezza = pannello.offsetHeight;
-  const top = Math.min(Math.max(12, r.top + r.height / 2 - altezza / 2), window.innerHeight - altezza - 12);
-  pannello.style.top = `${top}px`;
+  const margine = 10;
+  const barraSinistra = bottone.closest(".barra").id === "barra-sinistra";
+  pannello.style.left = pannello.style.right = pannello.style.top = pannello.style.maxHeight = "";
+
+  if (schermoVerticale) {
+    // Barra sinistra = in alto (pannello sotto), barra destra = in basso (pannello sopra)
+    const spazio = barraSinistra ? window.innerHeight - r.bottom - 2 * margine : r.top - 2 * margine;
+    pannello.style.maxHeight = `${Math.max(160, spazio)}px`;
+    const larghezza = pannello.offsetWidth;
+    const altezza = pannello.offsetHeight;
+    const left = Math.min(Math.max(margine, r.left + r.width / 2 - larghezza / 2), window.innerWidth - larghezza - margine);
+    pannello.style.left = `${left}px`;
+    pannello.style.top = `${barraSinistra ? r.bottom + margine : r.top - altezza - margine}px`;
+  } else {
+    pannello.style.maxHeight = `${window.innerHeight - 2 * margine}px`;
+    pannello.style.left = barraSinistra ? `${r.right + margine}px` : "";
+    pannello.style.right = barraSinistra ? "" : `${window.innerWidth - r.left + margine}px`;
+    const altezza = pannello.offsetHeight;
+    const top = Math.min(Math.max(margine, r.top + r.height / 2 - altezza / 2), window.innerHeight - altezza - margine);
+    pannello.style.top = `${top}px`;
+  }
+}
+
+// Schermo verticale o orizzontale? Se cambia (il tablet è stato girato),
+// le barre si spostano (classe "verticale" sul body, vedi stile.css) e il
+// campo si ridisegna. Pedine e frecce sono in metri: restano al loro posto.
+function aggiornaOrientamento() {
+  const verticale = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle("verticale", verticale);
+  if (verticale === schermoVerticale) return false;
+  schermoVerticale = verticale;
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -107,6 +159,7 @@ async function cambiaImpostazione(chiave, valore) {
       Stato.categoriaSchema = null;
       Stato.schemaAperto = null;
       Stato.nomeSchema = "Lavagna libera";
+      Stato.autoreSchema = "";
     }
   } else {
     imp[chiave] = valore;
@@ -156,12 +209,27 @@ function riempiElencoFormazioni(contenitore, filtro) {
 }
 
 // ---------------------------------------------------------------------------
+// USO OFFLINE
+// Sul sito (https://…) registra sw.js, che salva una copia dell'app nel
+// browser: dopo la prima apertura la lavagna funziona anche senza internet.
+// Con il doppio clic (file://) e dentro claude.ai non serve e non si può.
+// ---------------------------------------------------------------------------
+function attivaUsoOffline() {
+  if (!("serviceWorker" in navigator)) return;
+  if (!location.protocol.startsWith("http") || window.claude) return;
+  navigator.serviceWorker.register("sw.js").catch(errore => {
+    console.warn("Uso offline non disponibile:", errore);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // AVVIO
 // ---------------------------------------------------------------------------
 function avvia() {
   caricaStato();
   caricaSchemi();
   avviaCondivisione(); // solo online (dentro claude.ai): schemi condivisi tra allenatori
+  attivaUsoOffline();
 
   // Elenco delle dimensioni del campo, preso da dati.js
   // (nome in grande, misure e giocatori in piccolo sotto)
@@ -214,9 +282,22 @@ function avvia() {
     }
     else if (d.pannello) apriPannello(d.pannello, bottone);
     else if (d.imposta) cambiaImpostazione(d.imposta, d.valore);
-    else if (d.aggiungi) { aggiungiPezzo(d.aggiungi, d.squadra); chiudiPannelli(); }
+    else if (d.aggiungi) { aggiungiPezzo(d.aggiungi, d.squadra, d.variante); chiudiPannelli(); }
     else if (d.arrivo) mostraAvviso(`${d.arrivo}: in arrivo nei prossimi passi`);
     else if (d.azione === "inverti") { invertiSquadre(); aggiornaInterfaccia(); mostraAvviso("Squadre invertite"); }
+    else if (d.azione === "vista") {
+      // Un tocco: da campo intero a metà campo e viceversa
+      const nuova = Stato.impostazioni.vista === "meta" ? "intero" : "meta";
+      cambiaImpostazione("vista", nuova);
+      mostraAvviso(nuova === "meta" ? "Metà campo" : "Campo intero");
+    }
+    else if (d.azione === "linee") {
+      // Un tocco: nasconde o rimostra metà campo, linee dei 2 m e linea verde
+      const nuove = Stato.impostazioni.linee === "no" ? "si" : "no";
+      cambiaImpostazione("linee", nuove);
+      salvaStato();
+      mostraAvviso(nuove === "no" ? "Linee in acqua nascoste" : "Linee in acqua visibili");
+    }
     else if (d.azione === "numeri") {
       if (!modalitaNumeri && strumento) scegliStrumento(null); // numeri e disegno non insieme
       attivaModalitaNumeri(!modalitaNumeri);
@@ -233,6 +314,7 @@ function avvia() {
     else if (d.eliminaSchema) eliminaSchema(d.eliminaSchema);
     // Finestra "Nuovo schema" / "Nome e tipologia"
     else if (d.azione === "apri-nuovo-schema") apriFinestraSchema("nuovo");
+    else if (d.azione === "apri-nuovo-esercizio") apriFinestraSchema("nuovo-esercizio");
     else if (d.azione === "dettagli-schema") apriFinestraSchema("dettagli");
     else if (d.tipologia) scegliTipologia(d.tipologia);
     else if (d.partenza !== undefined) scegliPartenza(Number(d.partenza));
@@ -248,6 +330,10 @@ function avvia() {
     else if (d.azione === "riproduci") riproduci();
     else if (d.azione === "aggiungi-fotogramma") aggiungiFotogramma();
     else if (d.azione === "elimina-fotogramma") eliminaFotogramma();
+    // Commento del fotogramma
+    else if (d.azione === "commento-fotogramma") apriCommento();
+    else if (d.azione === "salva-commento") salvaCommento();
+    else if (d.azione === "chiudi-commento") chiudiCommento();
     else if (d.azione === "esporta-schemi") esportaSchemi();
     else if (d.azione === "importa-schemi") document.getElementById("file-schemi").click();
   });
@@ -268,6 +354,9 @@ function avvia() {
   document.getElementById("finestra-schema").addEventListener("click", evento => {
     if (evento.target.id === "finestra-schema") chiudiFinestraSchema();
   });
+  document.getElementById("finestra-commento").addEventListener("click", evento => {
+    if (evento.target.id === "finestra-commento") chiudiCommento();
+  });
   document.getElementById("finestra-conferma").addEventListener("click", evento => {
     if (evento.target.id === "finestra-conferma") rispondiConferma(false);
   });
@@ -276,6 +365,7 @@ function avvia() {
   // Cmd/Ctrl+Maiusc+Z ripete
   document.addEventListener("keydown", evento => {
     if (evento.key === "Escape") {
+      chiudiCommento();
       chiudiPannelli();
       chiudiFinestraSchema();
       if (!document.getElementById("finestra-conferma").hidden) rispondiConferma(false);
@@ -291,7 +381,17 @@ function avvia() {
   document.addEventListener("pointerdown", evento => {
     if (!evento.target.closest(".pannello, [data-pannello]")) chiudiPannelli();
   });
-  window.addEventListener("resize", chiudiPannelli);
+  // Rotazione del dispositivo o finestra ridimensionata
+  window.addEventListener("resize", () => {
+    chiudiPannelli();
+    if (aggiornaOrientamento() && !inRiproduzione) {
+      aggiornaVista();
+      disegnaCampo();
+      disegnaDisegni();
+      disegnaPezzi();
+    }
+  });
+  aggiornaOrientamento();
 
   ridisegnaTutto();
 }
